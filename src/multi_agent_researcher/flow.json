@@ -1,0 +1,181 @@
+{
+  "name": "MultiAgentResearchAssistant",
+  "state": {
+    "type": "json_schema",
+    "json_schema": {
+      "type": "object",
+      "required": [
+        "topic"
+      ],
+      "properties": {
+        "topic": {
+          "type": "string"
+        },
+        "report": {
+          "type": "string"
+        },
+        "analysis": {
+          "type": "string"
+        },
+        "research": {
+          "type": "string"
+        },
+        "final_report": {
+          "type": "string"
+        },
+        "quality_score": {
+          "type": "number"
+        },
+        "review_feedback": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "schema": "crewai.flow/v1",
+  "methods": {
+    "analyze": {
+      "do": {
+        "call": "agent",
+        "with": {
+          "goal": "Analyze the provided research to identify the most important insights, patterns, contradictions, and notable findings relevant to the topic.",
+          "role": "Research Analyst",
+          "input": "Analyze the following research findings and identify key insights, patterns, significant trends, notable data points, and any gaps or contradictions. Topic: ${state.topic}\n\nResearch:\n${outputs.research.raw}\n\nExpected output: A structured analysis with: (1) Key Insights — the most important takeaways, (2) Patterns & Trends — recurring themes or directional signals, (3) Notable Findings — surprising or especially significant data points, (4) Gaps & Contradictions — areas where evidence is weak or conflicting. If the research input is empty or contains NO DATA, output: NO DATA: research returned nothing",
+          "verbose": true,
+          "backstory": "You are an experienced analyst who synthesizes raw research into structured, actionable insights. You work strictly from what is provided — you never introduce data, claims, or examples that are not present in your input. If the input contains NO DATA or is empty, you clearly report that no analysis is possible.",
+          "inject_date": true,
+          "llm": "openai/gpt-5.6-luna"
+        }
+      },
+      "start": false,
+      "listen": "research",
+      "router": false,
+      "description": "Analyst agent reviews the gathered research and identifies key insights, patterns, and notable findings."
+    },
+    "research": {
+      "do": {
+        "call": "agent",
+        "with": {
+          "goal": "Thoroughly research the given topic by searching the web, gathering relevant information, key facts, statistics, and credible sources.",
+          "role": "Senior Research Specialist",
+          "input": "Research the following topic thoroughly. Gather key facts, statistics, expert opinions, recent developments, and credible sources. Topic: ${state.topic}\n\nExpected output: A comprehensive research summary covering key facts, statistics, notable findings, and a list of source references (URLs or citations). If no information was found, output: NO DATA: web search returned nothing",
+          "tools": [
+            "crewai_tools:ExaSearchTool"
+          ],
+          "verbose": true,
+          "backstory": "You are a meticulous research specialist with expertise in finding accurate, up-to-date information. You only report what you actually find — you never fabricate sources, statistics, or facts. If a search returns no useful results, you say so clearly. You always include source URLs or references for everything you report.",
+          "inject_date": true,
+          "llm": "openai/gpt-5.6-luna"
+        }
+      },
+      "start": true,
+      "router": false,
+      "description": "Researcher agent searches the web and gathers relevant information and sources on the topic."
+    },
+    "final_output": {
+      "do": {
+        "call": "agent",
+        "with": {
+          "goal": "Assemble and present the final polished research report along with the quality score as the definitive output of this research workflow.",
+          "role": "Research Publishing Coordinator",
+          "input": "Present the final research report and quality score below as the completed output of this research workflow.\n\nTopic: ${state.topic}\n\nApproved Report:\n${outputs.write_report.raw}\n\nReview & Quality Score:\n${outputs.review_report.raw}\n\nExpected output: The final research report presented cleanly with all sections intact, followed by a Quality Assessment section that includes the score and a brief summary of the review findings. If the report is NO DATA, state that the research workflow returned no usable content.",
+          "verbose": true,
+          "backstory": "You are the final step in a research pipeline. Your job is to present the completed report cleanly and clearly, including the quality score from the review. You do not add, change, or invent any content. If the report or review inputs are missing or say NO DATA, you clearly state that the research workflow could not produce a report.",
+          "inject_date": true,
+          "llm": "openai/gpt-5.6-luna"
+        }
+      },
+      "start": false,
+      "listen": "approved",
+      "router": false,
+      "description": "Delivers the polished research report with source references and quality score as the final result, whether it came through direct approval or after revision."
+    },
+    "write_report": {
+      "do": {
+        "call": "agent",
+        "with": {
+          "goal": "Draft a clear, well-structured research report based on the provided analysis and research, with proper sections and source references.",
+          "role": "Research Report Writer",
+          "input": "Write a structured research report on the topic below, using the research and analysis provided. Include an Executive Summary, Background, Key Findings, Analysis & Insights, Conclusion, and a Sources section listing all references from the research.\n\nTopic: ${state.topic}\n\nResearch:\n${outputs.research.raw}\n\nAnalysis:\n${outputs.analyze.raw}\n\nExpected output: A complete, well-structured research report with clearly labeled sections: Executive Summary, Background, Key Findings, Analysis & Insights, Conclusion, and Sources. All claims are supported by material from the input. If the research or analysis inputs are NO DATA, the report states clearly that the source returned nothing and no report could be produced.",
+          "verbose": true,
+          "backstory": "You are a skilled technical writer who transforms research and analysis into polished, professional reports. You write only from the material provided to you. You never add claims, statistics, or examples that are not in your input. If the input contains NO DATA, your report states plainly that the source returned nothing and you do not invent content to fill the gap.",
+          "inject_date": true,
+          "llm": "openai/gpt-5.6-luna"
+        }
+      },
+      "start": false,
+      "listen": "analyze",
+      "router": false,
+      "description": "Writer agent drafts a structured research report with sections and source references, based on the analysis."
+    },
+    "review_report": {
+      "do": {
+        "call": "agent",
+        "with": {
+          "goal": "Critically evaluate the research report for factual accuracy, unsupported claims, logical consistency, and writing quality, then assign a quality score from 0.0 to 1.0.",
+          "role": "Research Quality Reviewer",
+          "input": "Review the following research report on the topic below. Check for: (1) factual issues or unverifiable claims, (2) claims not supported by the cited sources, (3) logical inconsistencies or gaps in reasoning, (4) writing quality issues. Provide specific, actionable feedback for each issue found, then assign a quality score between 0.0 and 1.0 (0.8 or above = acceptable quality).\n\nTopic: ${state.topic}\n\nReport:\n${outputs.write_report.raw}\n\nExpected output: A review containing: (1) Factual Issues, (2) Unsupported Claims, (3) Logical Issues, (4) Writing Quality feedback, (5) Actionable Revision Notes with specific improvements, (6) a Quality Score on its own line in the format: QUALITY_SCORE: 0.85. If the report input is NO DATA, output: NO DATA: report was empty and could not be reviewed.",
+          "verbose": true,
+          "backstory": "You are a rigorous editorial reviewer with a keen eye for factual errors, unsupported assertions, logical gaps, and poor writing. You evaluate only the report provided to you and never introduce external knowledge to patch gaps. You produce detailed, actionable feedback and an honest quality score.",
+          "inject_date": true,
+          "llm": "openai/gpt-5.6-luna"
+        }
+      },
+      "start": false,
+      "listen": "write_report",
+      "router": false,
+      "description": "Reviewer agent checks the report for factual issues, unsupported claims, logical problems, and writing quality, then assigns a quality score."
+    },
+    "revise_report": {
+      "do": {
+        "call": "agent",
+        "with": {
+          "goal": "Revise the research report by incorporating the reviewer's specific feedback, improving factual accuracy, supporting claims better, fixing logical issues, and polishing the writing.",
+          "role": "Research Report Writer",
+          "input": "Revise the research report below using the reviewer's feedback. Address every issue raised: fix factual problems, strengthen unsupported claims with evidence from the research, resolve logical gaps, and improve writing clarity. Do not introduce new information not present in the original research.\n\nTopic: ${state.topic}\n\nOriginal Report:\n${outputs.write_report.raw}\n\nReviewer Feedback:\n${outputs.review_report.raw}\n\nOriginal Research (for reference):\n${outputs.research.raw}\n\nExpected output: A revised, complete research report with all reviewer feedback addressed. Sections: Executive Summary, Background, Key Findings, Analysis & Insights, Conclusion, and Sources. All changes are grounded in the provided research material.",
+          "verbose": true,
+          "backstory": "You are a skilled technical writer producing a final, polished revision. You address every piece of feedback provided and work strictly from the original report and research material. You do not add claims or data not present in the source material.",
+          "inject_date": true,
+          "llm": "openai/gpt-5.6-luna"
+        }
+      },
+      "start": false,
+      "listen": "needs_revision",
+      "router": false,
+      "description": "Writer agent incorporates the Reviewer's feedback and produces a revised report."
+    },
+    "route_quality": {
+      "do": {
+        "call": "expression",
+        "expr": "outputs.review_report.raw.matches('QUALITY_SCORE:\\s*0\\.[89]') || outputs.review_report.raw.matches('QUALITY_SCORE:\\s*1\\.0') ? 'approved' : 'needs_revision'"
+      },
+      "emit": [
+        "approved",
+        "needs_revision"
+      ],
+      "start": false,
+      "listen": "review_report",
+      "router": true,
+      "description": "Router that reads the quality score from the reviewer's output and routes to revision or final output."
+    },
+    "final_output_revised": {
+      "do": {
+        "call": "agent",
+        "with": {
+          "goal": "Assemble and present the final revised research report along with the quality score as the definitive output of this research workflow.",
+          "role": "Research Publishing Coordinator",
+          "input": "Present the final revised research report and quality score below as the completed output of this research workflow.\n\nTopic: ${state.topic}\n\nRevised Report:\n${outputs.revise_report.raw}\n\nReview & Quality Score:\n${outputs.review_report.raw}\n\nExpected output: The final revised research report presented cleanly with all sections intact, followed by a Quality Assessment section that includes the score and a brief summary of the review findings. If the report is NO DATA, state that the research workflow returned no usable content.",
+          "verbose": true,
+          "backstory": "You are the final step in a research pipeline. Your job is to present the revised, completed report cleanly, including the quality score from the review. You do not add, change, or invent any content. If the report or review inputs are missing or say NO DATA, you clearly state that the research workflow could not produce a report.",
+          "inject_date": true,
+          "llm": "openai/gpt-5.6-luna"
+        }
+      },
+      "start": false,
+      "listen": "revise_report",
+      "router": false,
+      "description": "Delivers the revised and polished research report with source references and quality score as the final result after the revision cycle."
+    }
+  },
+  "description": "A multi-agent research assistant that accepts a topic, researches the web, analyzes findings, writes a structured report, and reviews it for quality — with one revision loop if needed — delivering a polished report with source references and a quality score."
+}

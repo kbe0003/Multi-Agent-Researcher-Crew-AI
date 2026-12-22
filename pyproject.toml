@@ -1,0 +1,25 @@
+[project]
+name = "multi_agent_researcher"
+version = "0.1.0"
+description = "multi_agent_researcher using crewAI"
+authors = [{ name = "Your Name", email = "you@example.com" }]
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    "crewai[file-processing,litellm,tools]>=1.15.11,<2.0.0",
+    "exa-py",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/multi_agent_researcher"]
+
+[tool.crewai]
+type = "flow"
+definition = "src/multi_agent_researcher/flow.json"
+project_id = "1b282a91-e3c3-4d81-808b-2fbb0eedb43f"
+
+[tool.uv]
+override-dependencies = ["litellm<=1.82.6"]
